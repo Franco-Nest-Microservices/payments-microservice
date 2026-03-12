@@ -38,7 +38,11 @@ export class PaymentsService {
             cancel_url: envs.stripeCancelUrl,
 
         })
-        return session
+        return {
+            cancelUrl: session.cancel_url,
+            successUrl: session.success_url,
+            url: session.url
+        }
     }
 
     async stripeWebHook(req : Request,res: Response) {
