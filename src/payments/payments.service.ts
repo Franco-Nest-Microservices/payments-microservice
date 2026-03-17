@@ -1,14 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { envs } from 'src/config/envs';
 import Stripe from 'stripe';
 import { PaymentSessionDto } from './dto/payment-session.dto';
 import { Request, Response } from 'express';
 import { metadata } from 'reflect-metadata/no-conflict';
+import { NATS_SERVICE } from 'src/config';
+import { ClientProxy } from '@nestjs/microservices';
 
 @Injectable()
 export class PaymentsService {
 
     private readonly stripe = new Stripe(envs.stripeSecret);
+
+    private readonly logger = new Logger("PaymentService")
+
+    constructor(
+        @Inject(NATS_SERVICE) private readonly client: ClientProxy
+    ){}
 
     async createPaymentSession(paymentSessionDto: PaymentSessionDto){
 
@@ -61,10 +69,16 @@ export class PaymentsService {
 
         switch(event.type){
             case "charge.succeeded": 
-            //TODO: llamar nuestro microservicio
-            console.log({
-                metadata: event.data.object.metadata.orderId
-            })
+
+            const chargeSucceeded = event.data.object;
+            const payload = {
+                strypePaymentId: chargeSucceeded.id,
+                orderId: chargeSucceeded.metadata.orderId,
+                receiptUrl: chargeSucceeded.receipt_url
+            }
+
+            this.client.emit("payment.succeeded", payload);         
+
             break;
 
             default:
